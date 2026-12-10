@@ -1,0 +1,15 @@
+{
+  "solution": "refund-agent",
+  "version": "1.0.0",
+  "display_name": "Duplicate-charge refund agent",
+  "owner": "billing-ops-team",
+  "description": "Reads a support ticket, confirms a duplicate charge in the CRM, and proposes a refund. Nothing is refunded until a named approver approves.",
+  "tier": "T2",
+  "pattern": "propose-approve-execute",
+  "models": ["small", "large"],
+  "tools": ["tickets.get", "crm.get_customer", "crm.get_order", "crm.issue_refund"],
+  "data_scopes": ["docs", "tickets", "crm"],
+  "triggers": ["user"],
+  "limits": {},
+  "entrypoint": "agent:run"
+}

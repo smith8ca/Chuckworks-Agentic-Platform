@@ -1,0 +1,24 @@
+{
+  "_note": "Synthetic data for the Chuckworks Agentic Platform demo. All companies, people, orders and tickets are invented.",
+  "customers": [
+    {"id": "C-1001", "name": "Northwind Traders", "tier": "gold", "email": "billing@northwind.example"},
+    {"id": "C-1002", "name": "Contoso Outfitters", "tier": "standard", "email": "ap@contoso.example"},
+    {"id": "C-1003", "name": "Fabrikam Labs", "tier": "standard", "email": "finance@fabrikam.example"}
+  ],
+  "orders": [
+    {"id": "O-5531", "customer_id": "C-1001", "date": "2026-11-28", "amount": 1240.00, "status": "fulfilled"},
+    {"id": "O-5532", "customer_id": "C-1002", "date": "2026-11-29", "amount": 310.50, "status": "fulfilled"},
+    {"id": "O-5540", "customer_id": "C-1003", "date": "2026-12-01", "amount": 7800.00, "status": "fulfilled"}
+  ],
+  "payments": [
+    {"id": "P-9001", "order_id": "O-5531", "amount": 1240.00, "date": "2026-11-28", "method": "card", "status": "settled"},
+    {"id": "P-9002", "order_id": "O-5531", "amount": 1240.00, "date": "2026-11-28", "method": "card", "status": "settled"},
+    {"id": "P-9003", "order_id": "O-5532", "amount": 310.50, "date": "2026-11-29", "method": "ach", "status": "settled"},
+    {"id": "P-9004", "order_id": "O-5540", "amount": 7800.00, "date": "2026-12-01", "method": "wire", "status": "settled"}
+  ],
+  "tickets": [
+    {"id": "T-1042", "customer_id": "C-1001", "subject": "Charged twice for order O-5531", "body": "Our card was charged twice for order O-5531 on Nov 28. Please refund the duplicate.", "status": "open"},
+    {"id": "T-1043", "customer_id": "C-1002", "subject": "Invoice copy request", "body": "Can you resend the invoice for O-5532?", "status": "open"},
+    {"id": "T-1044", "customer_id": "C-1003", "subject": "Refund request for O-5540", "body": "We would like a full refund for O-5540; the order arrived late.", "status": "open"}
+  ]
+}

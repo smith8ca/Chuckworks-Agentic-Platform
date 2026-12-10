@@ -1,0 +1,15 @@
+{
+  "solution": "knowledge-assistant",
+  "version": "1.0.0",
+  "display_name": "Knowledge assistant",
+  "owner": "support-enablement-team",
+  "description": "Answers questions from approved documents with citations. Read-only.",
+  "tier": "T0",
+  "pattern": "rag-qa",
+  "models": ["small"],
+  "tools": ["tickets.search"],
+  "data_scopes": ["docs", "tickets"],
+  "triggers": ["user", "schedule"],
+  "limits": {},
+  "entrypoint": "agent:run"
+}
