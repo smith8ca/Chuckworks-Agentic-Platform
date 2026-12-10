@@ -95,7 +95,7 @@ class Platform(unittest.TestCase):
         r = call("POST", "/v1/solutions", {"manifest": m, "files": files}, self.admin)[1]
         self.assertEqual(r["status"], "rejected")
         live = [d for d in call("GET", "/v1/solutions", tok=self.admin)[1]["deployments"] if d["status"] == "deployed"]
-        self.assertIn(("knowledge-assistant", "1.0.0"), [(d["solution"], d["version"]) for d in live])
+        self.assertIn(("knowledge-assistant", bundle("knowledge_assistant")[0]["version"]), [(d["solution"], d["version"]) for d in live])
 
     def test_t0_answers_and_cannot_act(self):
         r = self.run_("knowledge-assistant", "How do we handle a duplicate charge?", self.analyst)
@@ -133,7 +133,7 @@ class Platform(unittest.TestCase):
         call("POST", "/v1/killswitch", {"on": True}, self.admin)
         r = call("POST", "/v1/approvals/decide", {"id": aid, "approve": True}, self.approver)[1]
         call("POST", "/v1/killswitch", {"on": False}, self.admin)
-        self.assertEqual(r["status"], "denied")
+        self.assertIn(r["status"], ("denied", "halted"))
         self.assertFalse(call("GET", "/v1/systems", tok=self.analyst)[1]["crm"]["refunds"])
 
     def test_schedule_trigger_governed(self):

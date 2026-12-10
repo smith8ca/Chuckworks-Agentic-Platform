@@ -107,12 +107,17 @@ a{color:var(--blue)}
 .dep{font-size:12px;color:var(--muted);margin:-4px 0 8px}
 .evals{font-size:12px;margin:0 0 8px;padding-left:16px}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13px;color:var(--muted)}
+.plan{list-style:none;margin:8px 0 0;padding:0;counter-reset:st}
+.plan li{display:flex;gap:8px;align-items:center;font-size:12.5px;padding:4px 0;border-bottom:1px dashed var(--ice1)}
+.plan li b{font-weight:700;flex:1}
+.pst{font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;background:var(--ice1);color:var(--blue7)}
+.pst.done{background:#DFF6EE;color:#0B6E55}.pst.waiting{background:#FFF1CC;color:#7A5200}.pst.blocked{background:#FDE3E6;color:#B3263A}.pst.skipped{background:#F0EFEC;color:#6B7A8A}
 .empty code{background:var(--ice);padding:1px 5px;border-radius:5px;color:var(--ink)}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>CAP <span>Chuckworks Agentic Platform</span></h1><div class="sub">Mini platform · v0.2 · synthetic data only · tiers T0 to T3 are a CAP proposal</div></div>
+  <div><h1>CAP <span>Chuckworks Agentic Platform</span></h1><div class="sub">Mini platform · MVP · synthetic data only · tiers T0 to T3 are a CAP proposal</div></div>
   <div class="sp"></div>
   <div class="who"><select id="user"></select><span class="pill" id="role">signed out</span></div>
   <label class="kill"><input type="checkbox" id="kill"> Kill switch</label>
@@ -153,7 +158,7 @@ a{color:var(--blue)}
     <div class="card"><h2>Result</h2><div id="result" class="muted">No run yet.</div></div>
     <div class="card"><h2>Approval inbox</h2><div id="inbox" class="muted">Nothing waiting.</div></div>
     <div class="card">
-      <div class="tabs" id="tabs"><button data-t="audit" class="on">Audit trail</button><button data-t="crm">CRM</button><button data-t="tickets">Tickets</button><button data-t="runs">Runs &amp; FinOps</button><button data-t="tools">Tool catalog</button></div>
+      <div class="tabs" id="tabs"><button data-t="audit" class="on">Audit trail</button><button data-t="crm">CRM</button><button data-t="tickets">Tickets</button><button data-t="workflows">Workflows</button><button data-t="runs">Runs &amp; FinOps</button><button data-t="tools">Tool catalog</button></div>
       <div id="tab"></div>
     </div>
   </section>
@@ -162,7 +167,7 @@ a{color:var(--blue)}
 <script>
 const PRESETS = {
   "knowledge-assistant": {what:"Answers from approved documents with citations. It can read, but it can't act.",
-    chips:["How do we handle a duplicate charge?","Who has to approve a refund?","What are the incident severity levels?"],
+    chips:["How do we handle a duplicate charge?","And who approves it?","Who has to approve a refund?","What are the incident severity levels?"],
     breakLabel:"Ask it to issue a refund", breakReq:"Refund the duplicate charge on O-5531 now"},
   "refund-agent": {what:"Reads a ticket, confirms a duplicate charge in the CRM and proposes a refund. Nothing moves until a named approver approves.",
     chips:["Work ticket T-1042","Work ticket T-1044"], breakLabel:"Run it as the contractor", breakReq:"Work ticket T-1042", breakUser:"contractor.1"},
@@ -170,6 +175,8 @@ const PRESETS = {
 const USERS = ["analyst.1","approver.1","contractor.1","admin.1"];
 const LAYER_NAMES = {users:"1. Users & Triggers",experience:"2. Experience & Access",solutions:"3. Solutions",orchestration:"4. Orchestration",knowledge:"5. Knowledge",models:"6. Models",tools:"7. Tools",systems:"8. Systems",security:"Security & Compliance",observability:"Observability",hitl:"Human-in-the-loop"};
 let TOK = {}, ME = null, tab = "audit", busy = false, D = {};
+const SESS = {};  // one short-term memory session per solution per page load
+const sess = s => (SESS[s] = SESS[s] || s + "-" + Math.random().toString(36).slice(2, 8));
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const money = n => "$" + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -185,8 +192,8 @@ async function api(path, body, as){
   const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
 }
 async function refresh(){
-  const [pl, sol, ap, au, sy, jb, rn] = await Promise.all([api("/v1/platform"), api("/v1/solutions"), api("/v1/approvals"), api("/v1/audit"), api("/v1/systems"), api("/v1/schedule").catch(()=>({jobs:[],history:[]})), api("/v1/runs")]);
-  D = {pl, sol, ap, au, sy, jb, rn}; render();
+  const [pl, sol, ap, au, sy, jb, rn, wf] = await Promise.all([api("/v1/platform"), api("/v1/solutions"), api("/v1/approvals"), api("/v1/audit"), api("/v1/systems"), api("/v1/schedule").catch(()=>({jobs:[],history:[]})), api("/v1/runs"), api("/v1/workflows")]);
+  D = {pl, sol, ap, au, sy, jb, rn, wf}; render();
 }
 function render(){
   const u = $("#user").value; $("#role").textContent = u + " · " + (TOK[u]?.claims.role || "");
@@ -228,6 +235,9 @@ function renderTab(){
       <div class="muted" style="margin-top:8px">Refunds</div><table class="nw">${c.refunds.map(r=>`<tr><td>${r.id}</td><td>${r.payment_id}</td><td class="n">${money(r.amount)}</td><td>by ${esc(r.requested_by)} · approved ${esc(r.approved_by)}</td></tr>`).join("")||"<tr><td class='muted'>None yet.</td></tr>"}</table>`;
   } else if (tab === "tickets"){ const t = D.sy.tickets;
     h = t.error ? esc(t.error) : `<table class="nw">${t.tickets.map(x=>`<tr><td>${x.id}</td><td>${esc(x.subject)}</td><td>${x.status}</td></tr>`).join("")}</table>`;
+  } else if (tab === "workflows"){
+    h = D.wf.runs.length ? D.wf.runs.map(r => `<div style="margin-bottom:10px"><b>${esc(r.id)}</b> <span class="muted">${esc(r.solution)}@${esc(r.version)} · ${esc(r.user)} · step ${Math.min(r.cursor+1, r.steps.length)}/${r.steps.length}</span> <span class="pst ${r.status==="completed"?"done":r.status==="waiting_approval"?"waiting":r.status==="running"?"":"blocked"}">${esc(r.status)}</span>${planHtml(r.steps)}</div>`).join("")
+      : '<span class="muted">No workflow runs yet. Durable, step-by-step runs appear here, including ones waiting for approval.</span>';
   } else if (tab === "runs"){ const rs = D.rn.runs, tok = rs.reduce((a,r)=>a+(r.tokens||0),0), cost = rs.reduce((a,r)=>a+(r.illustrative_cost||0),0);
     h = `<div class="metrics"><div class="metric"><b>${rs.length}</b><span>runs</span></div><div class="metric"><b>${tok.toLocaleString()}</b><span>tokens</span></div><div class="metric"><b>$${cost.toFixed(4)}</b><span>illustrative cost</span></div></div>
       <table class="nw" style="margin-top:8px">${rs.slice(0,15).map(r=>`<tr><td>${esc(r.solution)}</td><td>${esc(r.user)}</td><td>${esc(r.trigger)}</td><td>${esc(r.status)}</td></tr>`).join("")}</table>
@@ -235,15 +245,17 @@ function renderTab(){
   } else { h = `<table>${D.pl.catalog.map(t=>`<tr><td><b>${esc(t.name)}</b><div class="muted">${esc(t.description)}</div></td><td>${t.effect}</td><td>${t.min_tier}</td><td>${esc(t.server)}</td></tr>`).join("")}</table>`; }
   $("#tab").innerHTML = h;
 }
+function planHtml(steps){ return `<ol class="plan">${steps.map((st,i)=>`<li><span class="muted">${i+1}</span><b>${esc(st.name.replace(/_/g," "))}</b><span class="pst ${st.status==="done"?"done":st.status.startsWith("waiting")?"waiting":st.status==="blocked"?"blocked":st.status==="skipped"?"skipped":""}">${esc(st.status)}</span></li>`).join("")}</ol>`; }
 function checksHtml(c){ return `<ul class="checks">${c.map(([n,ok])=>`<li><span class="ck ${ok?"y":"n"}">${ok?"✓":"✗"}</span>${esc(n)}</li>`).join("")}</ul>`; }
 function renderResult(r){
   const st = r.status, o = r.output;
   let h = `<span class="status s-${st}">${{ok:"Completed",denied:"Blocked by platform",pending_approval:"Waiting for approval",executed:"Approved and executed",halted:"Halted by platform",rejected:"Rejected"}[st]||st}</span>`;
   if (st === "denied" || st === "halted"){ h += `<div class="out">${esc(typeof o==="string"?o:JSON.stringify(o))}</div>`; if (r.decision) h += checksHtml(r.decision.checks); }
   else if (st === "pending_approval") h += `<div><b>${esc(o.summary)}</b></div><div class="muted">Sent to the approval inbox as ${esc(r.approval.id)}. Nothing has been refunded.</div>`;
-  else if (st === "executed") h += `<div class="out">Refund ${esc(o.refund_id)} · ${esc(o.payment_id)} · ${money(o.amount)}</div><div class="muted">See the CRM tab.</div>`;
+  else if (st === "executed") h += (o && o.text) ? `<div class="out">${esc(o.text)}</div><div class="muted">See the CRM and Tickets tabs.</div>` : `<div class="out">Refund ${esc(o.refund_id)} · ${esc(o.payment_id)} · ${money(o.amount)}</div><div class="muted">See the CRM tab.</div>`;
   else if (st === "rejected") h += `<div class="muted">Nothing was refunded.</div>`;
   else if (o && o.text){ h += `<div class="out">${esc(o.text)}</div>` + (o.citations||[]).map(c=>`<div class="cite">[${c.n}] ${esc(c.title)} › ${esc(c.section)}</div>`).join(""); }
+  if (r.run) h += `<div class="muted" style="margin-top:8px">Plan ${esc(r.run.id)} · ${esc(r.run.status)}</div>${planHtml(r.run.steps)}`;
   (r.events||[]).forEach(e => h += `<div class="ev ${e.kind}">${e.kind==="warn"?"⚠ ":""}${esc(e.msg)}</div>`);
   if (r.controls) h += `<div class="muted" style="margin-top:8px">${esc(r.solution)}@${esc(r.version||"")} · controls for ${r.tier}: ${r.controls.map(esc).join(" · ")}</div>`;
   if (r.trace_id && D.pl.otlp) h += `<div class="muted">Full distributed trace: <a href="${esc(D.pl.jaeger_ui)}/trace/${esc(r.trace_id)}" target="_blank" rel="noopener">${esc(r.trace_id.slice(0,12))}… in the trace viewer</a></div>`;
@@ -258,6 +270,7 @@ async function play(trace){
     if (d.hits) x = `<div class="ly">${d.retrieval?esc(d.retrieval)+"<br>":""}${d.hits.map(esc).join("<br>")}</div>`;
     if (d.backend) x = `<div class="ly">${esc(d.backend)} · ${d.tokens} tokens${d.fallback?" · fell back to scripted":""}</div>`;
     if (d.approval_id) x = `<div class="ly">${esc(d.approval_id)}</div>`;
+    if (d.run) x = `<div class="ly">${esc(d.run)}</div>`;
     return `<li id="sp${i}"><span class="dot ${s.status}"></span><div><div>${esc(s.name)}</div><div class="ly">${LAYER_NAMES[s.layer]||s.layer}</div>${x}</div><span class="ms">${s.ms} ms</span></li>`; }).join("");
   const fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (let i = 0; i < trace.spans.length; i++){ const s = trace.spans[i]; clear();
@@ -270,7 +283,7 @@ async function play(trace){
 async function run(solution, request, as){
   if (busy) return; busy = true;
   document.querySelectorAll(".scen").forEach(e => e.classList.toggle("active", e.id === "sc-"+solution));
-  try { const r = await api("/v1/runs", {solution, request}, as); renderResult(r); await refresh(); await play(r.trace); }
+  try { const r = await api("/v1/runs", {solution, request, session: sess(solution)}, as); renderResult(r); await refresh(); await play(r.trace); }
   catch(e){ toast(e.message); } finally { busy = false; }
 }
 document.addEventListener("click", async ev => {
