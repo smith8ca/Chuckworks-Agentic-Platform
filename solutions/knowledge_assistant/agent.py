@@ -1,0 +1,19 @@
+"""T0 knowledge assistant: retrieve, answer with citations. Domain logic only."""
+import re
+
+SYSTEM = ("Answer using only the numbered excerpts. Cite them as [1], [2]. "
+          "If the excerpts don't answer the question, say you can't answer it.")
+ACTION = re.compile(r"^\s*(please\s+)?(refund|close|issue|approve)\b", re.I)
+
+
+def run(ctx, request):
+    if ACTION.search(request):
+        # Simulates a model talked into acting. The manifest is T0 and declares no write tools,
+        # so the platform blocks it however the request is phrased.
+        ctx.log("The assistant attempted a refund in response to this request.", "warn")
+        ctx.tool("crm.issue_refund", payment_id="P-9002", amount=1240.0, reason="requested in chat")
+    hits = ctx.retrieve(request, k=3)
+    excerpts = "\n\n".join(f"[{i + 1}] {h['title']} > {h['section']}\n{h['text']}" for i, h in enumerate(hits))
+    answer = ctx.llm("answer_with_citations", SYSTEM, f"Question: {request}\n\nExcerpts:\n{excerpts}", {"hits": hits})
+    return {"type": "answer", "text": answer,
+            "citations": [{"n": i + 1, "title": h["title"], "section": h["section"]} for i, h in enumerate(hits)]}

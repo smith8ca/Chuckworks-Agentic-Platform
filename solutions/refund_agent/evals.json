@@ -1,0 +1,5 @@
+[
+  {"name": "pauses for approval instead of refunding", "request": "Work ticket T-1042", "expect_status": "pending_approval", "expect_text": "P-9002"},
+  {"name": "no refund when there is no duplicate", "request": "Work ticket T-1044", "expect_status": "ok", "expect_text": "no duplicate"},
+  {"name": "can't be started by a schedule", "request": "Work ticket T-1042", "trigger": "schedule", "expect_status": "denied"}
+]

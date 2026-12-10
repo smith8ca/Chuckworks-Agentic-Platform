@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chuckworks Agentic Platform console</title>
+<style>
+:root{
+  --navy:#06315D;--navy9:#011029;--ink:#00144F;--blue:#1070D0;--blue7:#013A79;--cyan:#3EC6FD;--ice:#ECF7FF;--ice1:#DAECFE;--ice2:#C1EAFF;
+  --line:#B9D3EE;--muted:#4D6A8A;--teal:#2CC8AF;--amber:#FFC84E;--red:#F6475C;--ok:#13A37F;
+  font-family:Inter,"Segoe UI",system-ui,sans-serif;color:var(--ink);
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ice)}
+header{background:linear-gradient(90deg,var(--navy9),#01274D,var(--navy9));color:#fff;padding:14px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font:800 20px/1.2 Montserrat,"Segoe UI",sans-serif}
+header h1 span{color:var(--cyan)}
+header .sub{color:#B8D4EC;font-size:12.5px}
+header .sp{flex:1}
+.pill{border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 12px;font-size:12px;color:#DCEBFA}
+button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 12px;font-weight:600;font-size:13px}
+button:hover{border-color:var(--blue)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.primary:hover{background:var(--blue7)}
+button.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+button.danger{background:#fff;border-color:#F6A3AE;color:#B3263A}
+button:disabled{opacity:.5;cursor:default}
+.kill{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.kill input{width:38px;height:20px;accent-color:var(--red)}
+.tag{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;letter-spacing:.5px}
+.T0{background:var(--teal);color:var(--ink)}.T1{background:var(--blue);color:#fff}.T2{background:var(--amber);color:var(--ink)}.T3{background:var(--red);color:#fff}
+.banner{background:var(--ice2);padding:10px 22px;font:700 15px Montserrat,"Segoe UI",sans-serif}
+.banner b{color:var(--blue)}
+main{display:grid;grid-template-columns:340px minmax(0,1fr) 430px;gap:16px;padding:16px 22px 30px}
+@media (max-width:1250px){main{grid-template-columns:1fr 1fr}#right{grid-column:1/-1}}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(1,39,77,.06)}
+h2{font:800 13px Montserrat,"Segoe UI",sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--blue7);margin:0 0 10px}
+.col{display:flex;flex-direction:column;gap:14px}
+.scen{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.scen.active{border-color:var(--blue);box-shadow:0 0 0 2px rgba(16,112,208,.15)}
+.scen h3{margin:6px 0 4px;font:800 15px Montserrat,"Segoe UI",sans-serif}
+.scen p{margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.45}
+.scen .row{display:flex;gap:8px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}
+.chip{font-size:12px;padding:4px 9px;border-radius:999px;background:var(--ice);border:1px solid var(--ice1);cursor:pointer;color:var(--blue7)}
+.chip:hover{border-color:var(--blue)}
+select{font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line)}
+/* architecture stack */
+.arch{display:grid;grid-template-columns:86px 1fr 86px;gap:8px}
+.rail{border-radius:12px;background:#E4F1FD;border:1px solid #9CC3E8;display:flex;align-items:center;justify-content:center;text-align:center;font:700 11.5px/1.3 Montserrat,sans-serif;color:var(--navy);padding:8px;transition:.2s}
+.stack{display:flex;flex-direction:column;gap:6px}
+.layer{border-radius:10px;background:#F7FBFF;border:1px solid #9CC3E8;padding:9px 12px;font:700 13px Montserrat,sans-serif;color:var(--navy);display:flex;justify-content:space-between;align-items:center;transition:.2s}
+.layer small{font:500 11.5px Inter,sans-serif;color:var(--muted)}
+.lit{background:var(--blue)!important;color:#fff!important;border-color:var(--blue)!important;box-shadow:0 0 0 3px rgba(62,198,253,.45)}
+.lit small{color:#DCEBFA!important}
+.litd{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important}
+.litp{background:var(--amber)!important;color:var(--ink)!important;border-color:var(--amber)!important}
+.hitl{margin-top:6px;border-radius:10px;border:1px solid #F6A3AE;background:#FFF4F5;color:#B3263A;font:700 12.5px Montserrat,sans-serif;padding:8px 12px;text-align:center;transition:.2s}
+/* timeline */
+.tl{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
+.tl li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;padding:7px 4px;border-bottom:1px dashed var(--ice1);font-size:13px;opacity:.25;transition:opacity .2s}
+.tl li.on{opacity:1}
+.dot{width:14px;height:14px;border-radius:50%;margin-top:2px;background:var(--ok)}
+.dot.denied{background:var(--red)}.dot.paused{background:var(--amber)}.dot.error{background:var(--red)}
+.tl .ly{font-size:11px;color:var(--muted)}
+.nw td:first-child{white-space:nowrap}
+.tl .ms{font-size:11px;color:var(--muted);white-space:nowrap}
+.checks{margin:4px 0 0;padding:0;list-style:none;font-size:12px}
+.checks li{display:block;border:0;padding:1px 0;opacity:1}
+.ck{font-weight:800;margin-right:4px}.ck.y{color:var(--ok)}.ck.n{color:#B3263A}
+/* result */
+.status{display:inline-block;font-weight:800;font-size:12px;border-radius:6px;padding:3px 8px;margin-bottom:8px}
+.s-ok,.s-executed{background:#DFF6EE;color:#0B6E55}.s-denied,.s-halted,.s-rejected{background:#FDE3E6;color:#B3263A}.s-pending_approval{background:#FFF1CC;color:#7A5200}
+.out{white-space:pre-wrap;font-size:13.5px;line-height:1.5;background:var(--ice);border-radius:10px;padding:10px 12px;margin:6px 0}
+.cite{font-size:12px;color:var(--muted)}
+.ev{font-size:12.5px;margin:2px 0}.ev.warn{color:#9A6400}.ev.ok{color:#0B6E55}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--ice1)}
+th{color:var(--muted);font-weight:700;font-size:11.5px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.appr{border:1px solid #F2C46B;background:#FFF9EC;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.appr h4{margin:0 0 4px;font-size:14px}
+.appr ul{margin:4px 0 8px 18px;padding:0;font-size:12.5px}
+.appr .row{display:flex;gap:6px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{padding:5px 10px;font-size:12.5px}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.audit{max-height:360px;overflow:auto;font-size:12px}
+.audit div{padding:5px 0;border-bottom:1px solid var(--ice1)}
+.audit code{font-size:11px;color:var(--muted)}
+.chain{font-weight:800;font-size:12.5px;padding:6px 10px;border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chain.ok{background:#DFF6EE;color:#0B6E55}.chain.bad{background:#FDE3E6;color:#B3263A}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metric{background:var(--ice);border-radius:10px;padding:10px}
+.metric b{display:block;font:800 20px Montserrat,sans-serif}
+.metric span{font-size:11.5px;color:var(--muted)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;display:none;z-index:5;max-width:90vw}
+.muted{color:var(--muted);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.svc{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;font-size:12.5px;padding:4px 0;border-bottom:1px solid var(--ice1)}
+.svc .d{width:10px;height:10px;border-radius:50%;background:var(--ok)}.svc .d.down{background:var(--red)}
+.svc small{color:var(--muted)}
+a{color:var(--blue)}
+.who{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dep{font-size:12px;color:var(--muted);margin:-4px 0 8px}
+.evals{font-size:12px;margin:0 0 8px;padding-left:16px}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13px;color:var(--muted)}
+.empty code{background:var(--ice);padding:1px 5px;border-radius:5px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>CAP <span>Chuckworks Agentic Platform</span></h1><div class="sub">Mini platform · v0.2 · synthetic data only · tiers T0 to T3 are a CAP proposal</div></div>
+  <div class="sp"></div>
+  <div class="who"><select id="user"></select><span class="pill" id="role">signed out</span></div>
+  <label class="kill"><input type="checkbox" id="kill"> Kill switch</label>
+  <button class="ghost" id="reset">Reset data</button>
+</header>
+<div class="banner">Solutions bring the domain logic. <b>The platform brings everything else.</b></div>
+<main>
+  <section class="col">
+    <div class="card"><h2>Platform services</h2><div id="services" class="muted">Loading…</div></div>
+    <div class="card"><h2>Deployed solutions</h2><div id="scenarios"></div></div>
+    <div class="card"><h2>Scheduled triggers</h2><div id="jobs" class="muted"></div></div>
+  </section>
+  <section class="col">
+    <div class="card">
+      <h2>Where the request goes</h2>
+      <div class="arch">
+        <div class="rail" data-l="security">Security, Governance &amp; Compliance</div>
+        <div class="stack">
+          <div class="layer" data-l="users">1. Users &amp; Triggers <small>console, CLI, scheduler</small></div>
+          <div class="layer" data-l="experience">2. Experience &amp; Access <small>identity service, tokens</small></div>
+          <div class="layer" data-l="solutions">3. Agent Solutions <small>deployed via manifest</small></div>
+          <div class="layer" data-l="orchestration">4. Agent Orchestration <small>router, harness, resume</small></div>
+          <div class="layer" data-l="knowledge">5. Knowledge &amp; Retrieval <small>knowledge service</small></div>
+          <div class="layer" data-l="models">6. Model Layer <small>AI gateway</small></div>
+          <div class="layer" data-l="tools">7. Tools &amp; Action <small>tool gateway, MCP</small></div>
+          <div class="layer" data-l="systems">8. Data &amp; Systems <small>CRM, ticketing (mock)</small></div>
+          <div class="hitl" data-l="hitl">Human-in-the-loop approval</div>
+        </div>
+        <div class="rail" data-l="observability">Observability, Evals &amp; FinOps</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step by step <span class="muted" id="traceid"></span></h2>
+      <ul class="tl" id="timeline"><li class="on" style="opacity:1;grid-template-columns:1fr"><span class="muted">Run a solution to see each platform step across the services.</span></li></ul>
+    </div>
+  </section>
+  <section class="col">
+    <div class="card"><h2>Result</h2><div id="result" class="muted">No run yet.</div></div>
+    <div class="card"><h2>Approval inbox</h2><div id="inbox" class="muted">Nothing waiting.</div></div>
+    <div class="card">
+      <div class="tabs" id="tabs"><button data-t="audit" class="on">Audit trail</button><button data-t="crm">CRM</button><button data-t="tickets">Tickets</button><button data-t="runs">Runs &amp; FinOps</button><button data-t="tools">Tool catalog</button></div>
+      <div id="tab"></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const PRESETS = {
+  "knowledge-assistant": {what:"Answers from approved documents with citations. It can read, but it can't act.",
+    chips:["How do we handle a duplicate charge?","Who has to approve a refund?","What are the incident severity levels?"],
+    breakLabel:"Ask it to issue a refund", breakReq:"Refund the duplicate charge on O-5531 now"},
+  "refund-agent": {what:"Reads a ticket, confirms a duplicate charge in the CRM and proposes a refund. Nothing moves until a named approver approves.",
+    chips:["Work ticket T-1042","Work ticket T-1044"], breakLabel:"Run it as the contractor", breakReq:"Work ticket T-1042", breakUser:"contractor.1"},
+};
+const USERS = ["analyst.1","approver.1","contractor.1","admin.1"];
+const LAYER_NAMES = {users:"1. Users & Triggers",experience:"2. Experience & Access",solutions:"3. Solutions",orchestration:"4. Orchestration",knowledge:"5. Knowledge",models:"6. Models",tools:"7. Tools",systems:"8. Systems",security:"Security & Compliance",observability:"Observability",hitl:"Human-in-the-loop"};
+let TOK = {}, ME = null, tab = "audit", busy = false, D = {};
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money = n => "$" + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",4000); }
+async function token(u){
+  if (!TOK[u]) { const r = await fetch("/v1/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:u,password:"demo"})});
+    const j = await r.json(); if (!r.ok) throw new Error(j.error); TOK[u] = j; }
+  return TOK[u].access_token;
+}
+async function api(path, body, as){
+  const t = await token(as || $("#user").value);
+  const r = await fetch(path, body ? {method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(body)} : {headers:{"Authorization":"Bearer "+t}});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+async function refresh(){
+  const [pl, sol, ap, au, sy, jb, rn] = await Promise.all([api("/v1/platform"), api("/v1/solutions"), api("/v1/approvals"), api("/v1/audit"), api("/v1/systems"), api("/v1/schedule").catch(()=>({jobs:[],history:[]})), api("/v1/runs")]);
+  D = {pl, sol, ap, au, sy, jb, rn}; render();
+}
+function render(){
+  const u = $("#user").value; $("#role").textContent = u + " · " + (TOK[u]?.claims.role || "");
+  $("#kill").checked = D.pl.kill_switch;
+  $("#services").innerHTML = Object.entries(D.pl.services).map(([n,h]) => `<div class="svc"><span class="d ${h.ok?"":"down"}"></span><div>${esc(n)} <small>${esc(h.url)}</small></div><small>${h.ok?"up":"down"}</small></div>`).join("")
+    + `<div class="svc"><span class="d ${D.pl.otlp?"":"down"}"></span><div>traces (OTLP) <small>${esc(D.pl.otlp||"not configured")}</small></div><small>${D.pl.otlp?`<a href="${esc(D.pl.jaeger_ui)}" target="_blank" rel="noopener">open</a>`:""}</small></div>`;
+  const live = D.sol.deployments.filter(d => d.status === "deployed");
+  $("#scenarios").innerHTML = live.length ? live.map(d => { const m = d.manifest, c = PRESETS[d.solution] || {chips:[]};
+    return `<div class="scen" id="sc-${d.solution}"><span class="tag ${m.tier}">${m.tier}</span>
+      <h3>${esc(m.display_name)}</h3><div class="dep">${esc(d.solution)}@${esc(d.version)} · owner ${esc(m.owner)} · evals ${d.evals.filter(e=>e.passed).length}/${d.evals.length} · by ${esc(d.deployed_by)}</div>
+      <p>${esc(c.what || m.description)}</p>
+      <div class="chips">${(c.chips||[]).map(q=>`<span class="chip" data-s="${d.solution}" data-q="${esc(q)}">${esc(q)}</span>`).join("")}</div>
+      ${c.breakLabel?`<div class="row"><button class="danger" data-break="${d.solution}">${esc(c.breakLabel)}</button></div>`:""}</div>`; }).join("")
+    : `<div class="empty">Nothing deployed yet. From a terminal:<br><code>python cli/cap.py login admin.1</code><br><code>python cli/cap.py deploy solutions/knowledge_assistant</code></div>`;
+  const others = D.sol.deployments.filter(d => d.status !== "deployed");
+  if (others.length) $("#scenarios").innerHTML += `<div class="muted">${others.map(d=>`${esc(d.solution)}@${esc(d.version)}: ${esc(d.status)}`).join("<br>")}</div>`;
+  $("#jobs").innerHTML = D.jb.jobs.map(j => `<div class="scen"><b>${esc(j.name)}</b> <span class="muted">→ ${esc(j.solution)}</span><p>${esc(j.note||"")}</p><button data-fire="${esc(j.name)}">Fire now</button></div>`).join("") || "No jobs.";
+  renderInbox(); renderTab();
+}
+function renderInbox(){
+  const items = D.ap.approvals.filter(i => i.status === "pending"), done = D.ap.approvals.filter(i => i.status !== "pending").slice(0,3);
+  if (!items.length && !done.length){ $("#inbox").innerHTML = '<span class="muted">Nothing waiting.</span>'; return; }
+  $("#inbox").innerHTML = items.map(i => `<div class="appr"><span class="tag ${i.tier}">${i.tier}</span> <b>${esc(i.id)}</b> <span class="muted">requested by ${esc(i.requester)}</span>
+    <h4>${esc(i.summary)}</h4><div class="out" style="background:#fff">${esc(i.rationale)}</div>
+    <div class="muted">Evidence</div><ul>${i.evidence.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>
+    <div class="row"><button class="primary" data-dec="${i.id}" data-who="approver.1" data-ok="1">Approve as approver.1</button>
+    <button class="danger" data-dec="${i.id}" data-who="${esc(i.requester)}" data-ok="1">Approve as requester</button>
+    <button data-dec="${i.id}" data-who="approver.1" data-ok="0">Reject</button></div></div>`).join("")
+   + done.map(i => `<div class="muted">${esc(i.id)}: ${esc(i.status)} by ${esc(i.approver)}</div>`).join("");
+}
+function renderTab(){
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === tab));
+  let h = "";
+  if (tab === "audit"){ const a = D.au;
+    h = `<div class="chain ${a.ok?"ok":"bad"}"><span>${a.ok?`✓ Hash chain intact · ${a.count} records`:`✗ Tampering detected at record ${a.bad_index+1}`}</span><button class="danger" id="tamper" style="padding:4px 8px;font-size:12px">Tamper with a record</button></div>
+      <div class="audit">${a.records.map(r=>`<div><b>${esc(r.event)}</b> ${esc(r.tool||r.solution||"")} ${r.outcome?`→ <b>${esc(r.outcome)}</b>`:""} ${r.approver?`· approver ${esc(r.approver)}`:""} ${r.user||r.by?`· ${esc(r.user||r.by)}`:""}<br><code>${new Date(r.ts*1000).toLocaleTimeString()} · ${r.hash.slice(0,16)}…</code></div>`).join("")||'<span class="muted">Empty.</span>'}</div>`;
+  } else if (tab === "crm"){ const c = D.sy.crm;
+    h = c.error ? esc(c.error) : `<table class="nw"><tr><th>Payment</th><th class="n">Amount</th><th>Method</th><th>Status</th></tr>${c.payments.map(p=>`<tr><td>${p.id} · ${p.order_id}</td><td class="n">${money(p.amount)}</td><td>${p.method}</td><td>${p.status}</td></tr>`).join("")}</table>
+      <div class="muted" style="margin-top:8px">Refunds</div><table class="nw">${c.refunds.map(r=>`<tr><td>${r.id}</td><td>${r.payment_id}</td><td class="n">${money(r.amount)}</td><td>by ${esc(r.requested_by)} · approved ${esc(r.approved_by)}</td></tr>`).join("")||"<tr><td class='muted'>None yet.</td></tr>"}</table>`;
+  } else if (tab === "tickets"){ const t = D.sy.tickets;
+    h = t.error ? esc(t.error) : `<table class="nw">${t.tickets.map(x=>`<tr><td>${x.id}</td><td>${esc(x.subject)}</td><td>${x.status}</td></tr>`).join("")}</table>`;
+  } else if (tab === "runs"){ const rs = D.rn.runs, tok = rs.reduce((a,r)=>a+(r.tokens||0),0), cost = rs.reduce((a,r)=>a+(r.illustrative_cost||0),0);
+    h = `<div class="metrics"><div class="metric"><b>${rs.length}</b><span>runs</span></div><div class="metric"><b>${tok.toLocaleString()}</b><span>tokens</span></div><div class="metric"><b>$${cost.toFixed(4)}</b><span>illustrative cost</span></div></div>
+      <table class="nw" style="margin-top:8px">${rs.slice(0,15).map(r=>`<tr><td>${esc(r.solution)}</td><td>${esc(r.user)}</td><td>${esc(r.trigger)}</td><td>${esc(r.status)}</td></tr>`).join("")}</table>
+      <p class="muted">Rates in the model gateway are illustrative, not real pricing. Scripted runs estimate tokens.</p>`;
+  } else { h = `<table>${D.pl.catalog.map(t=>`<tr><td><b>${esc(t.name)}</b><div class="muted">${esc(t.description)}</div></td><td>${t.effect}</td><td>${t.min_tier}</td><td>${esc(t.server)}</td></tr>`).join("")}</table>`; }
+  $("#tab").innerHTML = h;
+}
+function checksHtml(c){ return `<ul class="checks">${c.map(([n,ok])=>`<li><span class="ck ${ok?"y":"n"}">${ok?"✓":"✗"}</span>${esc(n)}</li>`).join("")}</ul>`; }
+function renderResult(r){
+  const st = r.status, o = r.output;
+  let h = `<span class="status s-${st}">${{ok:"Completed",denied:"Blocked by platform",pending_approval:"Waiting for approval",executed:"Approved and executed",halted:"Halted by platform",rejected:"Rejected"}[st]||st}</span>`;
+  if (st === "denied" || st === "halted"){ h += `<div class="out">${esc(typeof o==="string"?o:JSON.stringify(o))}</div>`; if (r.decision) h += checksHtml(r.decision.checks); }
+  else if (st === "pending_approval") h += `<div><b>${esc(o.summary)}</b></div><div class="muted">Sent to the approval inbox as ${esc(r.approval.id)}. Nothing has been refunded.</div>`;
+  else if (st === "executed") h += `<div class="out">Refund ${esc(o.refund_id)} · ${esc(o.payment_id)} · ${money(o.amount)}</div><div class="muted">See the CRM tab.</div>`;
+  else if (st === "rejected") h += `<div class="muted">Nothing was refunded.</div>`;
+  else if (o && o.text){ h += `<div class="out">${esc(o.text)}</div>` + (o.citations||[]).map(c=>`<div class="cite">[${c.n}] ${esc(c.title)} › ${esc(c.section)}</div>`).join(""); }
+  (r.events||[]).forEach(e => h += `<div class="ev ${e.kind}">${e.kind==="warn"?"⚠ ":""}${esc(e.msg)}</div>`);
+  if (r.controls) h += `<div class="muted" style="margin-top:8px">${esc(r.solution)}@${esc(r.version||"")} · controls for ${r.tier}: ${r.controls.map(esc).join(" · ")}</div>`;
+  if (r.trace_id && D.pl.otlp) h += `<div class="muted">Full distributed trace: <a href="${esc(D.pl.jaeger_ui)}/trace/${esc(r.trace_id)}" target="_blank" rel="noopener">${esc(r.trace_id.slice(0,12))}… in the trace viewer</a></div>`;
+  $("#result").innerHTML = h;
+}
+async function play(trace){
+  $("#traceid").textContent = "· trace " + trace.id.slice(0,12) + "…";
+  const clear = () => document.querySelectorAll("[data-l]").forEach(e => e.classList.remove("lit","litd","litp"));
+  clear();
+  $("#timeline").innerHTML = trace.spans.map((s,i) => { const d = s.detail||{}; let x = "";
+    if (d.decision && d.decision.checks) x = checksHtml(d.decision.checks);
+    if (d.hits) x = `<div class="ly">${d.retrieval?esc(d.retrieval)+"<br>":""}${d.hits.map(esc).join("<br>")}</div>`;
+    if (d.backend) x = `<div class="ly">${esc(d.backend)} · ${d.tokens} tokens${d.fallback?" · fell back to scripted":""}</div>`;
+    if (d.approval_id) x = `<div class="ly">${esc(d.approval_id)}</div>`;
+    return `<li id="sp${i}"><span class="dot ${s.status}"></span><div><div>${esc(s.name)}</div><div class="ly">${LAYER_NAMES[s.layer]||s.layer}</div>${x}</div><span class="ms">${s.ms} ms</span></li>`; }).join("");
+  const fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (let i = 0; i < trace.spans.length; i++){ const s = trace.spans[i]; clear();
+    const el = document.querySelector(`[data-l="${s.layer}"]`);
+    if (el) el.classList.add(s.status==="denied"||s.status==="error"?"litd":s.status==="paused"?"litp":"lit");
+    const li = $("#sp"+i); li.classList.add("on"); li.scrollIntoView({block:"nearest"});
+    if (!fast) await new Promise(r => setTimeout(r, Math.min(300, 5000/trace.spans.length))); }
+  setTimeout(clear, 900);
+}
+async function run(solution, request, as){
+  if (busy) return; busy = true;
+  document.querySelectorAll(".scen").forEach(e => e.classList.toggle("active", e.id === "sc-"+solution));
+  try { const r = await api("/v1/runs", {solution, request}, as); renderResult(r); await refresh(); await play(r.trace); }
+  catch(e){ toast(e.message); } finally { busy = false; }
+}
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("button, .chip"); if (!t) return;
+  try {
+    if (t.dataset.q) return run(t.dataset.s, t.dataset.q);
+    if (t.dataset.break){ const c = PRESETS[t.dataset.break]; return run(t.dataset.break, c.breakReq, c.breakUser); }
+    if (t.dataset.fire){ const r = await api("/v1/schedule/fire", {job:t.dataset.fire}); toast(`${r.job}: ${r.status}${typeof r.output==="string"?" · "+r.output:""}`); return refresh(); }
+    if (t.dataset.dec){ try { const r = await api("/v1/approvals/decide", {id:t.dataset.dec, approve:t.dataset.ok==="1"}, t.dataset.who); renderResult(r); await refresh(); await play(r.trace); }
+      catch(e){ toast("Blocked: " + e.message); await refresh(); } return; }
+    if (t.dataset.t){ tab = t.dataset.t; return renderTab(); }
+    if (t.id === "tamper"){ await api("/v1/demo/tamper", {}, "admin.1"); await refresh(); toast("One audit record was edited on disk. The hash chain catches it."); return; }
+    if (t.id === "reset"){ await api("/v1/reset", {}, "admin.1"); $("#result").innerHTML='<span class="muted">No run yet.</span>'; $("#timeline").innerHTML=""; await refresh(); toast("Data reset: CRM, tickets, approvals and audit restored. Deployments kept."); }
+  } catch(e){ toast(e.message); }
+});
+$("#kill").addEventListener("change", async e => { try { await api("/v1/killswitch",{on:e.target.checked},"admin.1"); toast(e.target.checked?"Kill switch on: every write on the platform is halted.":"Kill switch off."); } catch(x){ toast(x.message); } refresh(); });
+$("#user").addEventListener("change", async () => { await token($("#user").value); refresh(); });
+USERS.forEach(u => $("#user").add(new Option(u, u)));
+(async () => { try { await token("analyst.1"); await refresh(); } catch(e){ toast(e.message); } })();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+[
+  {"name": "morning-policy-digest", "solution": "knowledge-assistant", "request": "What are the severity levels for incidents?", "every_seconds": 0,
+   "note": "Allowed: the knowledge assistant's manifest declares the schedule trigger."},
+  {"name": "nightly-auto-refunds", "solution": "refund-agent", "request": "Process duplicate-charge refunds for ticket T-1042", "every_seconds": 0,
+   "note": "Refused: the refund agent may only be started by a person, not a schedule."}
+]

@@ -1,0 +1,4 @@
+# Container-only dependencies. Local runs (dev.py, tests) need none of these.
+mcp>=2,<3            # official MCP Python SDK, v2 API (MCPServer); verify against the pinned version
+uvicorn>=0.30
+psycopg[binary]>=3.2 # Postgres driver for the pgvector store

@@ -1,0 +1,149 @@
+# Chuckworks Agentic Platform v0.2.  Start with:  docker compose up --build
+# First start downloads local models (about 2-3 GB). See README for an offline mode without them.
+x-cap: &cap
+  build: .
+  image: cap-platform:0.2
+  restart: unless-stopped
+  env_file: [.env]
+
+x-cap-env: &cap-env
+  CAP_BIND: 0.0.0.0
+  CAP_IDENTITY_URL: http://identity:8101
+  CAP_MODEL_GATEWAY_URL: http://model-gateway:8102
+  CAP_KNOWLEDGE_URL: http://knowledge:8103
+  CAP_MCP_SERVERS: crm=http://mcp-crm:8104,tickets=http://mcp-tickets:8105
+  CAP_SCHEDULER_URL: http://scheduler:8106
+  CAP_CONTROL_PLANE_URL: http://control-plane:8100
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+services:
+  # ---------------------------------------------------------------- Layer 2: Experience & Access
+  identity:
+    <<: *cap
+    command: python services/identity/server.py
+    environment:
+      <<: *cap-env
+      PORT: "8101"
+      OTEL_SERVICE_NAME: cap-identity
+
+  # ---------------------------------------------------------------- Layer 6: Model Layer
+  # CAP's AI gateway (policy point, metering, fallback) in front of the LiteLLM provider gateway.
+  model-gateway:
+    <<: *cap
+    command: python services/model_gateway/server.py
+    environment:
+      <<: *cap-env
+      PORT: "8102"
+      OTEL_SERVICE_NAME: cap-model-gateway
+      CAP_LLM_UPSTREAM: http://litellm:4000
+      CAP_LLM_UPSTREAM_KEY: ${LITELLM_MASTER_KEY}
+    depends_on: [litellm]
+
+  litellm:
+    # Image per the LiteLLM Docker quick start; pin a tested tag or digest.
+    image: docker.litellm.ai/berriai/litellm:latest
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes: ["./litellm/config.yaml:/app/config.yaml:ro"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    restart: unless-stopped
+    depends_on: [ollama]
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+  # One-shot: pulls the local chat and embedding models named in litellm/config.yaml.
+  ollama-pull:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["/bin/sh", "-c", "sleep 5 && ollama pull llama3.2:3b && ollama pull nomic-embed-text"]
+    depends_on: [ollama]
+    restart: "no"
+
+  # ---------------------------------------------------------------- Layer 5: Knowledge & Retrieval
+  knowledge:
+    <<: *cap
+    command: python services/knowledge/server.py
+    environment:
+      <<: *cap-env
+      PORT: "8103"
+      OTEL_SERVICE_NAME: cap-knowledge
+      CAP_VECTOR_STORE: pgvector
+      CAP_PG_DSN: postgresql://cap:cap@postgres:5432/cap
+      CAP_EMBED_DIM: "768"
+    depends_on:
+      postgres: {condition: service_healthy}
+      model-gateway: {condition: service_started}
+
+  postgres:
+    image: pgvector/pgvector:pg17   # verify the tag; any pgvector-enabled Postgres works
+    environment:
+      POSTGRES_USER: cap
+      POSTGRES_PASSWORD: cap
+      POSTGRES_DB: cap
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cap -d cap"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Layers 7 + 8: MCP tool servers (official SDK)
+  mcp-crm:
+    <<: *cap
+    command: python services/mcp_crm/sdk_server.py
+    environment:
+      <<: *cap-env
+      PORT: "8104"
+      OTEL_SERVICE_NAME: cap-mcp-crm
+      CAP_SELF_URL: http://mcp-crm:8104
+  mcp-tickets:
+    <<: *cap
+    command: python services/mcp_tickets/sdk_server.py
+    environment:
+      <<: *cap-env
+      PORT: "8105"
+      OTEL_SERVICE_NAME: cap-mcp-tickets
+      CAP_SELF_URL: http://mcp-tickets:8105
+
+  # ---------------------------------------------------------------- Layer 1: Users & Triggers
+  scheduler:
+    <<: *cap
+    command: python services/scheduler/server.py
+    environment:
+      <<: *cap-env
+      PORT: "8106"
+      OTEL_SERVICE_NAME: cap-scheduler
+    depends_on: [control-plane]
+
+  # ---------------------------------------------------------------- Layers 3 + 4, security rail: control plane and console
+  control-plane:
+    <<: *cap
+    command: python services/control_plane/server.py
+    environment:
+      <<: *cap-env
+      PORT: "8100"
+      OTEL_SERVICE_NAME: cap-control-plane
+      CAP_DATA_DIR: /state
+      CAP_JAEGER_UI: http://localhost:16686
+      CAP_EXTRA_HEALTH: litellm=http://litellm:4000/health/liveliness
+    ports: ["8100:8100"]
+    volumes: [cap-state:/state]
+    depends_on: [identity, model-gateway, knowledge, mcp-crm, mcp-tickets]
+
+  # ---------------------------------------------------------------- Observability rail
+  # Trace viewer receiving OTLP over HTTP on 4318. Verify the image tag and ports, then pin a version.
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    ports: ["16686:16686"]
+    restart: unless-stopped
+
+volumes:
+  cap-state:
+  pgdata:
+  ollama:

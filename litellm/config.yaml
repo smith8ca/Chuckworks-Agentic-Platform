@@ -1,0 +1,25 @@
+# LiteLLM proxy routes for the CAP AI gateway (layer 6).
+# The CAP gateway asks for these model_name aliases; LiteLLM maps them to providers.
+# Change the provider models here, not in solution code.
+model_list:
+  # Small, cheap model for routing, extraction and short answers: local Ollama.
+  - model_name: cap-small
+    litellm_params:
+      model: ollama_chat/llama3.2:3b          # pull first: docker compose exec ollama ollama pull llama3.2:3b
+      api_base: http://ollama:11434
+
+  # Larger model for drafting and reasoning: Anthropic.
+  # Use a model id your API key can access; check LiteLLM supports it in the pinned image version.
+  - model_name: cap-large
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  # Embeddings for the knowledge layer. Dimension must match CAP_EMBED_DIM (768 for nomic-embed-text).
+  - model_name: cap-embed
+    litellm_params:
+      model: ollama/nomic-embed-text           # pull first: docker compose exec ollama ollama pull nomic-embed-text
+      api_base: http://ollama:11434
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
