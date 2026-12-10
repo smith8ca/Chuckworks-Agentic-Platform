@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from caplib import auth, http  # noqa: E402
-from services.control_plane.platform import DeployError, Platform  # noqa: E402
+from services.control_plane.platform_core import DeployError, Platform  # noqa: E402
 
 P = Platform(Path(os.environ.get("CAP_DATA_DIR", str(ROOT / "state"))))
 JAEGER_UI = os.environ.get("CAP_JAEGER_UI", "http://localhost:16686")
