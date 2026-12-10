@@ -5,6 +5,8 @@
     python cli/cap.py deploy solutions/refund_agent
     python cli/cap.py solutions
     python cli/cap.py run refund-agent "Work ticket T-1042"
+    python cli/cap.py run --session=s1 knowledge-assistant "How do we handle a duplicate charge?"
+    python cli/cap.py workflows                # durable plan runs and where each one is
     python cli/cap.py approvals
     python cli/cap.py login approver.1 && python cli/cap.py approve AP-0001
     python cli/cap.py fire nightly-auto-refunds
@@ -49,6 +51,12 @@ def show_trace(r):
         print(f"  [{marks.get(s['status'], '?')}] {s['layer']:<13} {s['name']}")
 
 
+def show_plan(run):
+    print(f"Plan {run['id']} ({run['status']}):")
+    for i, st in enumerate(run["steps"], 1):
+        print(f"  {i}. {st['name']:<18} {st['status']}")
+
+
 def main(argv):
     if not argv:
         print(__doc__)
@@ -85,7 +93,10 @@ def main(argv):
     elif cmd == "retire":
         print(api("POST", "/v1/solutions/retire", {"solution": args[0]}))
     elif cmd == "run":
-        r = api("POST", "/v1/runs", {"solution": args[0], "request": " ".join(args[1:])})
+        session = None
+        if args and args[0].startswith("--session="):
+            session, args = args[0].split("=", 1)[1], args[1:]
+        r = api("POST", "/v1/runs", {"solution": args[0], "request": " ".join(args[1:]), "session": session})
         show_trace(r)
         print(f"Status: {r['status']}")
         out = r.get("output")
@@ -97,6 +108,8 @@ def main(argv):
             print(f"Waiting for approval {r['approval']['id']}: {out['summary']}")
         else:
             print(out)
+        if r.get("run"):
+            show_plan(r["run"])
         print(f"Trace id: {r.get('trace_id')}")
     elif cmd == "approvals":
         for a in api("GET", "/v1/approvals")["approvals"]:
@@ -104,7 +117,14 @@ def main(argv):
     elif cmd in ("approve", "reject"):
         r = api("POST", "/v1/approvals/decide", {"id": args[0], "approve": cmd == "approve"})
         show_trace(r)
-        print(f"Status: {r['status']}  {r.get('output') or ''}")
+        out = r.get("output")
+        print(f"Status: {r['status']}  {out.get('text') if isinstance(out, dict) and out.get('text') else (out or '')}")
+        if r.get("run"):
+            show_plan(r["run"])
+    elif cmd == "workflows":
+        for run in api("GET", "/v1/workflows")["runs"]:
+            done = sum(1 for st in run["steps"] if st["status"] == "done")
+            print(f"  {run['id']}  {run['solution']:<20} {run['status']:<17} {done}/{len(run['steps'])} steps  {run['user']}")
     elif cmd == "fire":
         r = api("POST", "/v1/schedule/fire", {"job": args[0]})
         print(f"{r['job']}: {r['status']}  {r['output'] if isinstance(r['output'], str) else ''}")

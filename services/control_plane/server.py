@@ -68,7 +68,18 @@ def run(req):
     trigger = b.get("trigger", "user")
     if trigger == "schedule" and claims.get("kind") != "service":
         raise http.HTTPError(403, "only the scheduler may use the schedule trigger", "denied")
-    return P.run(b.get("solution"), claims, b.get("request", ""), trigger=trigger)
+    return P.run(b.get("solution"), claims, b.get("request", ""), trigger=trigger, session_id=b.get("session"))
+
+
+def workflows(req):
+    auth.require(req)
+    return {"runs": P.store.run_records(int(req.query.get("limit", 30)))}
+
+
+def session(req):
+    claims = auth.require(req)
+    sid = req.query.get("id", "")
+    return {"id": sid, "turns": P.store.session(sid)}
 
 
 def approvals(req):
@@ -157,6 +168,8 @@ if __name__ == "__main__":
         ("POST", "/v1/runs"): run,
         ("GET", "/v1/runs"): lambda r: (auth.require(r), {"runs": P.runs})[1],
         ("GET", "/v1/approvals"): approvals,
+        ("GET", "/v1/workflows"): workflows,
+        ("GET", "/v1/session"): session,
         ("POST", "/v1/approvals/decide"): decide,
         ("GET", "/v1/audit"): audit,
         ("GET", "/v1/systems"): systems,

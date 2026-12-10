@@ -1,6 +1,6 @@
 {
   "solution": "knowledge-assistant",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "display_name": "Knowledge assistant",
   "owner": "support-enablement-team",
   "description": "Answers questions from approved documents with citations. Read-only.",

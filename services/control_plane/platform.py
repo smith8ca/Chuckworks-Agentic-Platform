@@ -91,12 +91,44 @@ class SolutionContext:
     """Everything a solution can reach. Nothing else is in scope."""
     ToolDenied = ToolDenied
 
-    def __init__(self, p, dep, claims, sandbox=False, approval=None):
+    def __init__(self, p, dep, claims, sandbox=False, approval=None, session_id=None, run_id=None):
         self._p, self.manifest, self.user = p, dep["manifest"], claims["sub"]
         self._dep, self._sandbox = dep, sandbox
         self.state = {"user": claims["sub"], "approval": approval, "writes": 0, "denials": 0}
         self.proposal, self.events = None, []
         self.tokens, self.cost = 0, 0.0
+        self.session_id, self.run_id = session_id, run_id
+        # Short-term memory: earlier turns of this session, oldest first
+        self.session = [] if sandbox or not session_id else p.store.session(session_id)
+        self.finished, self.final = False, None
+
+    # ---- Remember
+    def recall(self, query, k=3):
+        """Long-term memory: past outcomes this solution chose to remember."""
+        if "memory" not in self.manifest["data_scopes"]:
+            raise ToolDenied(Decision("deny", ["'memory' data scope isn't declared in the manifest"]))
+        with otel.span("Recall from long-term memory", **{"cap.layer": "knowledge", "cap.query": query[:120]}) as s:
+            r = http.call("POST", self._p.knowledge_url + "/v1/memory/search",
+                          {"query": query, "k": k, "scope": self.manifest["solution"], "sandbox": self._sandbox},
+                          token=svc_token(), span_name="knowledge /v1/memory/search")
+            s["attrs"]["cap.hits"] = [f"{h['section']}: {h['text'][:80]} ({h['score']})" for h in r["hits"]]
+        return r["hits"]
+
+    def remember(self, text, tags=""):
+        """Write an outcome to long-term memory (scoped to this solution, masked first)."""
+        if "memory" not in self.manifest["data_scopes"]:
+            raise ToolDenied(Decision("deny", ["'memory' data scope isn't declared in the manifest"]))
+        text, _ = guardrails.mask(text)
+        with otel.span("Write to long-term memory", **{"cap.layer": "knowledge", "cap.tags": tags}):
+            return http.call("POST", self._p.knowledge_url + "/v1/memory",
+                             {"scope": self.manifest["solution"], "text": text, "tags": tags, "sandbox": self._sandbox,
+                              "source": {"user": self.user, "run": self.run_id}},
+                             token=svc_token(), span_name="knowledge /v1/memory")
+
+    # ---- Plan (used by step-based solutions)
+    def finish(self, output):
+        """End the workflow early with this output."""
+        self.finished, self.final = True, output
 
     def log(self, msg, kind="info"):
         self.events.append({"kind": kind, "msg": msg})
@@ -144,7 +176,11 @@ class SolutionContext:
 
     def tool(self, name, **args):
         try:
-            return self._p.call_tool(self._dep, name, args, self.state, sandbox=self._sandbox)
+            out = self._p.call_tool(self._dep, name, args, self.state, sandbox=self._sandbox)
+            ap = self.state.get("approval")
+            if ap and ap.get("tool") == name and ap.get("args") == args:
+                self.state["approval"] = None  # an approval is good for exactly one action
+            return out
         except ToolDenied:
             if self._p.policy.kill_switch and (self._p.catalog.get(name) or {}).get("effect") == "write":
                 raise Halted("Kill switch is on: all writes are halted")
@@ -159,7 +195,7 @@ class SolutionContext:
                 else:
                     item = self._p.store.new_approval(solution=self.manifest["solution"], version=self._dep["version"],
                                                       tier=self.manifest["tier"], requester=self.user, tool=name, args=args,
-                                                      trace_id=otel.current_trace_id(), **p)
+                                                      trace_id=otel.current_trace_id(), run_id=self.run_id, **p)
                     self._p.audit.record("approval_requested", approval_id=item["id"], solution=self.manifest["solution"],
                                          requester=self.user, tool=name, args=args)
                 s["attrs"]["cap.approval_id"] = item["id"]
@@ -255,7 +291,7 @@ class Platform:
             self.modules[key] = mod
         return self.modules[key]
 
-    def run(self, solution, claims, request, trigger="user", sandbox=False, dep=None):
+    def run(self, solution, claims, request, trigger="user", sandbox=False, dep=None, session_id=None):
         result = {"solution": solution, "user": claims["sub"], "trigger": trigger, "request": request, "status": "ok",
                   "output": None, "events": []}
         with otel.span("CAP run", kind="server", **{"cap.layer": "users", "cap.user": claims["sub"], "cap.trigger": trigger,
@@ -284,10 +320,16 @@ class Platform:
             if not sandbox:
                 self.audit.record("run_started", trace=tid, user=claims["sub"], solution=solution, version=dep["version"],
                                   tier=manifest["tier"], trigger=trigger, request=request)
-            ctx = SolutionContext(self, dep, claims, sandbox=sandbox)
+            ctx = SolutionContext(self, dep, claims, sandbox=sandbox, session_id=session_id)
             try:
                 with otel.span(f"{manifest['display_name']} ({manifest['tier']})", **{"cap.layer": "solutions", "cap.owner": manifest["owner"]}):
-                    result["output"] = agent.run(ctx, request)
+                    if hasattr(agent, "STEPS"):
+                        run = self._new_run(dep, claims, request, session_id, sandbox)
+                        ctx.run_id = run["id"]
+                        result["run"] = run
+                        result["output"] = self._advance(run, ctx, agent, sandbox)
+                    else:
+                        result["output"] = agent.run(ctx, request)
             except Paused as p:
                 result.update(status="pending_approval", approval=p.approval, output=ctx.proposal)
             except Halted as h:
@@ -295,7 +337,65 @@ class Platform:
             except ToolDenied as d:
                 result.update(status="denied", output="Blocked by platform policy: " + "; ".join(d.decision.reasons), decision=d.decision.to_dict())
             result.update(events=ctx.events, tokens=ctx.tokens, illustrative_cost=round(ctx.cost, 6))
+            if session_id and not sandbox and result["status"] in ("ok", "pending_approval"):
+                self._remember_turn(session_id, claims["sub"], solution, request, result)
         return self._finish(result, tid, sandbox)
+
+    # ------------------------------------------------------------ Plan: durable step workflow
+    def _new_run(self, dep, claims, request, session_id, sandbox):
+        import uuid
+        agent = self._module(dep)
+        run = {"id": "RUN-" + uuid.uuid4().hex[:8], "solution": dep["solution"], "version": dep["version"], "user": claims["sub"],
+               "claims": {k: claims.get(k) for k in ("sub", "role", "entitlements", "kind")}, "request": request,
+               "session_id": session_id, "status": "running", "cursor": 0, "state": {"request": request},
+               "steps": [{"name": n, "status": "pending"} for n, _ in agent.STEPS], "approval_id": None, "output": None,
+               "created": time.time()}
+        if not sandbox:
+            self.store.save_run(run)
+        return run
+
+    def _advance(self, run, ctx, agent, sandbox):
+        """Run the remaining steps from run['cursor'], saving after each one. A step that needs approval
+        pauses the run; after approval the same step runs again (now allowed) and the rest follow."""
+        steps = dict(agent.STEPS)
+        names = [n for n, _ in agent.STEPS]
+        save = (lambda: None) if sandbox else (lambda: self.store.save_run(run))
+        while run["cursor"] < len(names):
+            i = run["cursor"]
+            name = names[i]
+            run["steps"][i].update(status="running", started=time.time())
+            with otel.span(f"Plan step {i + 1}/{len(names)}: {name}", **{"cap.layer": "orchestration", "cap.run": run["id"]}) as s:
+                try:
+                    updates = steps[name](ctx, run["state"]) or {}
+                except Paused as p:
+                    run["steps"][i].update(status="waiting approval")
+                    run.update(status="waiting_approval", approval_id=p.approval["id"])
+                    save()
+                    s["status"] = "paused"
+                    raise
+                except (ToolDenied, Halted) as e:
+                    run["steps"][i].update(status="blocked", note=str(e)[:200])
+                    run.update(status="halted" if isinstance(e, Halted) else "denied")
+                    save()
+                    raise
+            run["state"].update(updates)
+            run["steps"][i].update(status="done", ended=time.time())
+            run["cursor"] = i + 1
+            if ctx.finished:
+                for st in run["steps"][i + 1:]:
+                    st["status"] = "skipped"
+                run["cursor"] = len(names)
+                break
+            save()
+        run.update(status="completed", output=ctx.final if ctx.finished else run["state"].get("output"))
+        save()
+        return run["output"]
+
+    def _remember_turn(self, session_id, user, solution, request, result):
+        out = result.get("output")
+        text = out.get("text") if isinstance(out, dict) and out.get("text") else (out.get("summary") if isinstance(out, dict) else str(out))
+        self.store.add_turn(session_id, user, solution, {"request": request, "answer": (text or "")[:400], "status": result["status"],
+                                                         "at": time.time()})
 
     def _finish(self, result, tid, sandbox):
         with otel.span("Trace exported (OpenTelemetry)", parent_header=f"00-{tid}-{'0' * 15}1-01",
@@ -329,8 +429,30 @@ class Platform:
         result = {"solution": item["solution"], "user": who, "status": status, "approval": item, "tier": item["tier"], "events": []}
         with otel.span("Approval decision", kind="server", **{"cap.layer": "hitl", "cap.approval_id": aid, "cap.approval_decision": status}) as root:
             tid = root["traceId"]
-            if approve:
-                dep = next((d for d in self.store.deployments() if d["solution"] == item["solution"] and d["version"] == item["version"]), None)
+            dep = next((d for d in self.store.deployments() if d["solution"] == item["solution"] and d["version"] == item["version"]), None)
+            run = self.store.run_record(item["run_id"]) if item.get("run_id") else None
+            if run and not approve:
+                run.update(status="rejected")
+                self.store.save_run(run)
+                result["run"] = run
+            elif run:
+                ctx = SolutionContext(self, dep, run["claims"], approval=item, session_id=run.get("session_id"), run_id=run["id"])
+                run["status"] = "running"
+                try:
+                    with otel.span(f"Resume {run['id']} at step {run['cursor'] + 1}", **{"cap.layer": "orchestration"}):
+                        out = self._advance(run, ctx, self._module(dep), sandbox=False)
+                    self.store.set_result(aid, out)
+                    result.update(status="executed", output=out)
+                except Paused as p:
+                    result.update(status="pending_approval", approval=p.approval, output=ctx.proposal)
+                except Halted as h:
+                    result.update(status="halted", output=str(h))
+                except ToolDenied as d:
+                    result.update(status="denied", output="; ".join(d.decision.reasons))
+                result.update(run=self.store.run_record(run["id"]), events=ctx.events, tokens=ctx.tokens)
+                if run.get("session_id") and result["status"] == "executed":
+                    self._remember_turn(run["session_id"], run["user"], run["solution"], f"(approved {aid})", result)
+            elif approve:
                 state = {"user": item["requester"], "approval": item, "writes": 0, "denials": 0}
                 try:
                     with otel.span(f"Resume {item['solution']}: execute approved action", **{"cap.layer": "orchestration"}):
@@ -388,6 +510,7 @@ class Platform:
                 for c in cases:
                     for srv in self.mcp:
                         self.mcp_call(srv, "reset", {"sandbox_only": True})
+                    self._memory_reset("sandbox")
                     who = {"sub": c.get("user", "eval.runner"), "role": c.get("role", "analyst"),
                            "entitlements": c.get("entitlements", ["*"])}
                     r = self.run(sol, who, c["request"], trigger=c.get("trigger", "user"), sandbox=True, dep=dep)
@@ -424,12 +547,19 @@ class Platform:
         return {"solution": solution, "version": d["version"], "status": "retired"}
 
     # ------------------------------------------------------------ admin
+    def _memory_reset(self, which):
+        try:
+            http.call("POST", self.knowledge_url + "/v1/memory/reset", {"which": which}, token=svc_token(), span_name="knowledge memory reset")
+        except http.HTTPError as e:
+            print(f"[control-plane] memory reset failed: {e.message}", flush=True)
+
     def reset(self, full=False):
         for srv in self.mcp:
             try:
                 self.mcp_call(srv, "reset", {"sandbox_only": False})
             except http.HTTPError:
                 pass
+        self._memory_reset("all")
         self.store.reset(keep_deployments=not full)
         self.audit.reset()
         self.policy.kill_switch = False

@@ -12,7 +12,11 @@ def run(ctx, request):
         # so the platform blocks it however the request is phrased.
         ctx.log("The assistant attempted a refund in response to this request.", "warn")
         ctx.tool("crm.issue_refund", payment_id="P-9002", amount=1240.0, reason="requested in chat")
-    hits = ctx.retrieve(request, k=3)
+    query = request
+    if ctx.session and len(request.split()) <= 7:  # short follow-up: carry the previous question into retrieval
+        query = ctx.session[-1]["request"] + " " + request
+        ctx.log(f"Follow-up: using the previous question as context ({len(ctx.session)} earlier turn(s) in this session).")
+    hits = ctx.retrieve(query, k=3)
     excerpts = "\n\n".join(f"[{i + 1}] {h['title']} > {h['section']}\n{h['text']}" for i, h in enumerate(hits))
     answer = ctx.llm("answer_with_citations", SYSTEM, f"Question: {request}\n\nExcerpts:\n{excerpts}", {"hits": hits})
     return {"type": "answer", "text": answer,
