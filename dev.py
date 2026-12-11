@@ -35,7 +35,14 @@ def start(state_dir=None, quiet=False):
 
 def stop(procs):
     for p in procs:
-        p.send_signal(signal.SIGINT)
+        if p.poll() is not None:
+            continue
+        if os.name == "nt":
+            # Windows can't deliver SIGINT to a child process (send_signal raises ValueError),
+            # so end it outright. The services commit each write as it happens, so no saved state is lost.
+            p.terminate()
+        else:
+            p.send_signal(signal.SIGINT)
     for p in procs:
         try:
             p.wait(timeout=3)
